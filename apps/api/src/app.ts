@@ -7,6 +7,8 @@ import {
 import { z } from 'zod';
 import type { Config } from './config.js';
 import { createPool } from './db/pool.js';
+import { bookingRoutes } from './modules/booking/booking.routes.js';
+import { createBookingService } from './modules/booking/booking.service.js';
 import { catalogRoutes } from './modules/catalog/catalog.routes.js';
 import { createCatalogService } from './modules/catalog/catalog.service.js';
 import { registerErrorHandler } from './plugins/error-handler.js';
@@ -35,6 +37,10 @@ export function buildApp(config: Config): FastifyInstance {
   app.addHook('onClose', () => pool.end());
 
   app.register(catalogRoutes, { prefix: '/api', catalogService: createCatalogService(pool) });
+  app.register(bookingRoutes, {
+    prefix: '/api',
+    bookingService: createBookingService(pool, config.HOLD_TTL_SECONDS),
+  });
 
   // Don't check the DB here, or a short DB outage gets every instance restarted.
   app.get('/health', { schema: { response: { 200: healthResponseSchema } } }, () => ({

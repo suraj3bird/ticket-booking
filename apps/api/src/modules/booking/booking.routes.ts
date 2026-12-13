@@ -1,0 +1,38 @@
+import { bookingResponseSchema, createBookingRequestSchema } from '@ticket-booking/shared';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { requireMockUser } from '../../plugins/mock-user.js';
+import type { BookingService } from './booking.service.js';
+
+export interface BookingRoutesOptions {
+  bookingService: BookingService;
+}
+
+// looseObject keeps the other headers instead of stripping them.
+const reserveHeadersSchema = z.looseObject({ 'idempotency-key': z.uuid() });
+
+export const bookingRoutes: FastifyPluginAsyncZod<BookingRoutesOptions> = async (
+  app,
+  { bookingService },
+) => {
+  requireMockUser(app);
+
+  app.post(
+    '/bookings',
+    {
+      schema: {
+        headers: reserveHeadersSchema,
+        body: createBookingRequestSchema,
+        response: { 200: bookingResponseSchema, 201: bookingResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const { booking, created } = await bookingService.reserve({
+        userId: request.userId,
+        idempotencyKey: request.headers['idempotency-key'],
+        request: request.body,
+      });
+      return reply.status(created ? 201 : 200).send(booking);
+    },
+  );
+};

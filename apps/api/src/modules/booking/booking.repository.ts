@@ -1,0 +1,193 @@
+import type { BookingStatus, TierCode } from '@ticket-booking/shared';
+import type { PoolClient } from 'pg';
+import type { Queryable } from '../../db/pool.js';
+
+export interface TierRow {
+  id: string;
+  code: TierCode;
+  priceCents: number;
+}
+
+export interface BookingRow {
+  id: string;
+  eventId: string;
+  status: BookingStatus;
+  requestHash: string;
+  totalCents: number;
+  holdExpiresAt: Date;
+}
+
+export interface BookingItemRow {
+  tier: TierCode;
+  qty: number;
+  unitPriceCents: number;
+}
+
+export interface NewBooking {
+  userId: string;
+  eventId: string;
+  idempotencyKey: string;
+  requestHash: string;
+  totalCents: number;
+  holdTtlSeconds: number;
+}
+
+export interface NewBookingItem {
+  tierId: string;
+  qty: number;
+  unitPriceCents: number;
+}
+
+const BOOKING_COLUMNS = `
+  id,
+  event_id AS "eventId",
+  status,
+  request_hash AS "requestHash",
+  total_cents AS "totalCents",
+  hold_expires_at AS "holdExpiresAt"`;
+
+/** Tiers in id order. Reserve walks this list, which fixes the order rows are locked in. */
+export async function findTiersForEvent(db: Queryable, eventId: string): Promise<TierRow[]> {
+  const { rows } = await db.query<TierRow>(
+    `SELECT id, code, price_cents AS "priceCents"
+     FROM ticket_tiers
+     WHERE event_id = $1
+     ORDER BY id`,
+    [eventId],
+  );
+  return rows;
+}
+
+/**
+ * Inserts the booking, or returns undefined if this user already used the key.
+ *
+ * Two requests with the same key: the second insert blocks on the unique index
+ * until the first transaction ends. If the first commits, this one hits the
+ * conflict and returns nothing; if the first rolls back, this one goes ahead.
+ * The hold expiry uses the database clock so app server clocks don't matter.
+ */
+export async function insertBooking(
+  client: PoolClient,
+  booking: NewBooking,
+): Promise<BookingRow | undefined> {
+  const { rows } = await client.query<BookingRow>(
+    `INSERT INTO bookings
+       (user_id, event_id, idempotency_key, request_hash, status, total_cents, hold_expires_at)
+     VALUES ($1, $2, $3, $4, 'PENDING', $5, now() + make_interval(secs => $6))
+     ON CONFLICT (user_id, idempotency_key) DO NOTHING
+     RETURNING ${BOOKING_COLUMNS}`,
+    [
+      booking.userId,
+      booking.eventId,
+      booking.idempotencyKey,
+      booking.requestHash,
+      booking.totalCents,
+      booking.holdTtlSeconds,
+    ],
+  );
+  return rows[0];
+}
+
+export async function findBookingByKey(
+  db: Queryable,
+  userId: string,
+  idempotencyKey: string,
+): Promise<BookingRow | undefined> {
+  const { rows } = await db.query<BookingRow>(
+    `SELECT ${BOOKING_COLUMNS} FROM bookings WHERE user_id = $1 AND idempotency_key = $2`,
+    [userId, idempotencyKey],
+  );
+  return rows[0];
+}
+
+export async function findBookingById(
+  db: Queryable,
+  bookingId: string,
+): Promise<BookingRow | undefined> {
+  const { rows } = await db.query<BookingRow>(
+    `SELECT ${BOOKING_COLUMNS} FROM bookings WHERE id = $1`,
+    [bookingId],
+  );
+  return rows[0];
+}
+
+/**
+ * Locks up to `qty` free tickets of one tier and returns their ids. This is the
+ * query that prevents double-booking:
+ *
+ * - FOR UPDATE locks each returned row until our transaction ends, so no other
+ *   transaction can take it in the meantime.
+ * - SKIP LOCKED makes concurrent buyers skip rows someone else has locked and
+ *   take the next free ones, instead of queueing behind each other.
+ * - If a row was taken and committed just before we reach it, Postgres re-checks
+ *   the WHERE clause on the latest version before locking. That version is HELD
+ *   with a future held_until, so it no longer matches.
+ * - Expired holds count as free, so correctness never waits for the sweeper.
+ *
+ * Fewer rows than `qty` means the tier can't cover the request right now.
+ */
+export async function lockFreeTickets(
+  client: PoolClient,
+  tierId: string,
+  qty: number,
+): Promise<string[]> {
+  const { rows } = await client.query<{ id: string }>(
+    `SELECT id
+     FROM tickets
+     WHERE tier_id = $1
+       AND (status = 'AVAILABLE' OR (status = 'HELD' AND held_until < now()))
+     ORDER BY id
+     LIMIT $2
+     FOR UPDATE SKIP LOCKED`,
+    [tierId, qty],
+  );
+  return rows.map((row) => row.id);
+}
+
+/** Marks locked tickets as held, with exactly the booking's expiry (copied in SQL, not via JS). */
+export async function holdTickets(
+  client: PoolClient,
+  ticketIds: string[],
+  bookingId: string,
+): Promise<void> {
+  await client.query(
+    `UPDATE tickets
+     SET status = 'HELD',
+         booking_id = $2,
+         held_until = (SELECT hold_expires_at FROM bookings WHERE id = $2)
+     WHERE id = ANY($1::bigint[])`,
+    [ticketIds, bookingId],
+  );
+}
+
+export async function insertBookingItems(
+  client: PoolClient,
+  bookingId: string,
+  items: NewBookingItem[],
+): Promise<void> {
+  await client.query(
+    `INSERT INTO booking_items (booking_id, tier_id, qty, unit_price_cents)
+     SELECT $1::uuid, * FROM unnest($2::bigint[], $3::int[], $4::int[])`,
+    [
+      bookingId,
+      items.map((item) => item.tierId),
+      items.map((item) => item.qty),
+      items.map((item) => item.unitPriceCents),
+    ],
+  );
+}
+
+export async function findBookingItems(
+  db: Queryable,
+  bookingId: string,
+): Promise<BookingItemRow[]> {
+  const { rows } = await db.query<BookingItemRow>(
+    `SELECT t.code AS tier, i.qty, i.unit_price_cents AS "unitPriceCents"
+     FROM booking_items i
+     JOIN ticket_tiers t ON t.id = i.tier_id
+     WHERE i.booking_id = $1
+     ORDER BY t.id`,
+    [bookingId],
+  );
+  return rows;
+}

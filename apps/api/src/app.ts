@@ -6,6 +6,7 @@ import {
 } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Config } from './config.js';
+import { createPool } from './db/pool.js';
 
 const healthResponseSchema = z.object({ status: z.literal('ok') });
 
@@ -23,6 +24,11 @@ export function buildApp(config: Config): FastifyInstance {
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+
+  const pool = createPool(config.DATABASE_URL);
+  // Without a listener, an idle connection dropped by Postgres crashes the process.
+  pool.on('error', (err) => app.log.error({ err }, 'idle database connection error'));
+  app.addHook('onClose', () => pool.end());
 
   // Don't check the DB here, or a short DB outage gets every instance restarted.
   app.get('/health', { schema: { response: { 200: healthResponseSchema } } }, () => ({

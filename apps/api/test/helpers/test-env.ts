@@ -19,6 +19,8 @@ export function createTestEnv(): TestEnv {
     LOG_LEVEL: 'silent',
     DATABASE_URL: databaseUrl,
     HOLD_TTL_SECONDS: 300,
+    PAYMENT_DELAY_MS: 0,
+    SWEEPER_INTERVAL_SECONDS: 0,
   });
   return { app, pool: createPool(databaseUrl) };
 }

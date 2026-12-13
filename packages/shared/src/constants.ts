@@ -12,8 +12,14 @@ export const ERROR_CODES = [
   'UNAUTHORIZED',
   'NOT_FOUND',
   'SOLD_OUT',
+  'PAYMENT_FAILED',
+  'PAYMENT_IN_PROGRESS',
+  'HOLD_EXPIRED',
   'IDEMPOTENCY_MISMATCH',
   'INTERNAL_ERROR',
 ] as const;
 
 export const BOOKING_STATUSES = ['PENDING', 'PROCESSING', 'CONFIRMED', 'EXPIRED'] as const;
+
+// Payment is simulated; the client picks the outcome.
+export const PAYMENT_SIMULATIONS = ['success', 'fail'] as const;

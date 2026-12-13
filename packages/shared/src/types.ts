@@ -5,6 +5,7 @@ import type {
   createBookingRequestSchema,
   errorResponseSchema,
   eventTiersResponseSchema,
+  payBookingRequestSchema,
   tierAvailabilitySchema,
 } from './schemas.js';
 
@@ -23,3 +24,5 @@ export type ErrorResponse = z.infer<typeof errorResponseSchema>;
 export type CreateBookingRequest = z.infer<typeof createBookingRequestSchema>;
 
 export type BookingResponse = z.infer<typeof bookingResponseSchema>;
+
+export type PayBookingRequest = z.infer<typeof payBookingRequestSchema>;

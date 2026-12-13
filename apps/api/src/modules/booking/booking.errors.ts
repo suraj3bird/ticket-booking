@@ -9,6 +9,33 @@ export class SoldOutError extends AppError {
   }
 }
 
+export class PaymentFailedError extends AppError {
+  readonly code = 'PAYMENT_FAILED';
+
+  constructor(holdExpiresAt: Date) {
+    // The hold is kept, so the client can retry until it expires.
+    super('Payment was declined. You can retry until the hold expires.', {
+      holdExpiresAt: holdExpiresAt.toISOString(),
+    });
+  }
+}
+
+export class PaymentInProgressError extends AppError {
+  readonly code = 'PAYMENT_IN_PROGRESS';
+
+  constructor() {
+    super('A payment for this booking is already in progress');
+  }
+}
+
+export class HoldExpiredError extends AppError {
+  readonly code = 'HOLD_EXPIRED';
+
+  constructor() {
+    super('The hold on these tickets has expired');
+  }
+}
+
 export class IdempotencyMismatchError extends AppError {
   readonly code = 'IDEMPOTENCY_MISMATCH';
 

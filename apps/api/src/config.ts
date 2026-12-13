@@ -7,6 +7,9 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   HOLD_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  PAYMENT_DELAY_MS: z.coerce.number().int().min(0).default(300),
+  // 0 turns the sweeper off (tests run it directly).
+  SWEEPER_INTERVAL_SECONDS: z.coerce.number().int().min(0).default(10),
 });
 
 export type Config = z.infer<typeof envSchema>;

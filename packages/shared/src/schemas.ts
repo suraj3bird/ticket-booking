@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { BOOKING_STATUSES, ERROR_CODES, MAX_QTY_PER_TIER, TIER_CODES } from './constants.js';
+import {
+  BOOKING_STATUSES,
+  ERROR_CODES,
+  MAX_QTY_PER_TIER,
+  PAYMENT_SIMULATIONS,
+  TIER_CODES,
+} from './constants.js';
 
 export const tierCodeSchema = z.enum(TIER_CODES);
 
@@ -53,6 +59,10 @@ export const bookingResponseSchema = z.object({
   holdExpiresAt: z.iso.datetime(),
   // Lets the client run the hold countdown without trusting its own clock.
   serverTime: z.iso.datetime(),
+});
+
+export const payBookingRequestSchema = z.object({
+  simulate: z.enum(PAYMENT_SIMULATIONS),
 });
 
 export const errorResponseSchema = z.object({

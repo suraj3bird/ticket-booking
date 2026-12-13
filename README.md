@@ -11,20 +11,34 @@ The main goal is to never sell the same ticket twice, even when many users book 
 
 - Node.js 24 (see `.nvmrc`)
 - pnpm 11 (`corepack enable` picks the right version from `package.json`)
+- Docker, for Postgres
 
 ## Running locally
 
 ```bash
 pnpm install
-pnpm build                  # builds the shared package the apps depend on
+cp .env.example .env
+pnpm build                    # builds the shared package the apps depend on
 
-pnpm --filter api dev       # API on http://localhost:3000
-pnpm --filter web dev       # web on http://localhost:5173
+docker compose up -d --wait db
+pnpm --filter api migrate     # create tables
+pnpm --filter api seed        # one concert: VIP 100 @ $100, Front Row 200 @ $50, GA 5000 @ $10
+
+pnpm --filter api dev         # API on http://localhost:3000
+pnpm --filter web dev         # web on http://localhost:5173
 ```
 
 The web dev server forwards `/api` requests to the API, so open http://localhost:5173.
 
-API settings come from environment variables. Copy `.env.example` to `.env` to change them.
+Postgres is exposed on port **5433**, not 5432, so it doesn't clash with a Postgres already installed on your machine.
+
+To start over with an empty database:
+
+```bash
+docker compose down -v
+docker compose up -d --wait db
+pnpm --filter api migrate && pnpm --filter api seed
+```
 
 ## Commands
 
@@ -35,3 +49,5 @@ API settings come from environment variables. Copy `.env.example` to `.env` to c
 | `pnpm lint` | Run ESLint |
 | `pnpm format` | Format code with Prettier |
 | `pnpm format:check` | Check formatting without changing files |
+| `pnpm --filter api migrate` | Apply pending database migrations |
+| `pnpm --filter api seed` | Create the default concert (skips if it exists) |

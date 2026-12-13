@@ -1,9 +1,12 @@
 import type { ReactElement } from 'react';
 import { Link, Route, Routes } from 'react-router';
-import { TierList } from './features/catalog/tier-list';
+import { useUser } from './features/user/user-context';
 import { UserPicker } from './features/user/user-picker';
+import { BookingPage } from './pages/booking-page';
+import { HomePage } from './pages/home-page';
 
 export function App(): ReactElement {
+  const { userId } = useUser();
   return (
     <>
       <header className="site-header">
@@ -16,7 +19,9 @@ export function App(): ReactElement {
       </header>
       <main className="container">
         <Routes>
-          <Route path="/" element={<TierList />} />
+          {/* Keyed by user, so switching user starts with an empty cart. */}
+          <Route path="/" element={<HomePage key={userId} />} />
+          <Route path="/bookings/:bookingId" element={<BookingPage key={userId} />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

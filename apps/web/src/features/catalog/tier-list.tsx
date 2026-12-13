@@ -1,5 +1,6 @@
 import { DEFAULT_EVENT_ID } from '@ticket-booking/shared';
-import type { ReactElement } from 'react';
+import type { TierAvailability } from '@ticket-booking/shared';
+import type { ReactElement, ReactNode } from 'react';
 import { Alert } from '../../components/alert';
 import { Button } from '../../components/button';
 import { Spinner } from '../../components/spinner';
@@ -7,7 +8,12 @@ import { formatEventDate } from '../../lib/dates';
 import { TierCard } from './tier-card';
 import { useTiers } from './use-tiers';
 
-export function TierList(): ReactElement {
+interface TierListProps {
+  /** Cart controls shown on each card. */
+  renderActions?: (tier: TierAvailability) => ReactNode;
+}
+
+export function TierList({ renderActions }: TierListProps): ReactElement {
   const { data, error, isPending, isFetching, refetch } = useTiers(DEFAULT_EVENT_ID);
 
   if (isPending) {
@@ -44,7 +50,9 @@ export function TierList(): ReactElement {
       ) : (
         <ul className="tier-list">
           {data.tiers.map((tier) => (
-            <TierCard key={tier.code} tier={tier} />
+            <TierCard key={tier.code} tier={tier}>
+              {renderActions?.(tier)}
+            </TierCard>
           ))}
         </ul>
       )}

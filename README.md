@@ -40,12 +40,21 @@ docker compose up -d --wait db
 pnpm --filter api migrate && pnpm --filter api seed
 ```
 
+## Tests
+
+```bash
+pnpm test
+```
+
+Tests run against a real Postgres started in Docker by Testcontainers, so Docker must be running. No local database setup is needed for them.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm build` | Build all packages |
-| `pnpm typecheck` | Type-check all packages |
+| `pnpm test` | Run all tests (needs Docker) |
+| `pnpm typecheck` | Type-check all packages, including tests |
 | `pnpm lint` | Run ESLint |
 | `pnpm format` | Format code with Prettier |
 | `pnpm format:check` | Check formatting without changing files |

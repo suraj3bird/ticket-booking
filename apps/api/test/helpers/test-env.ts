@@ -1,0 +1,36 @@
+import type { FastifyInstance } from 'fastify';
+import type { Pool } from 'pg';
+import { inject } from 'vitest';
+import { buildApp } from '../../src/app.js';
+import { createPool } from '../../src/db/pool.js';
+import { seedDefaultEvent } from '../../src/db/seed.js';
+
+export interface TestEnv {
+  app: FastifyInstance;
+  pool: Pool;
+}
+
+export function createTestEnv(): TestEnv {
+  const databaseUrl = inject('databaseUrl');
+  const app = buildApp({
+    NODE_ENV: 'test',
+    HOST: '127.0.0.1',
+    PORT: 0,
+    LOG_LEVEL: 'silent',
+    DATABASE_URL: databaseUrl,
+  });
+  return { app, pool: createPool(databaseUrl) };
+}
+
+/** Empties every table and seeds the default event again. */
+export async function resetDatabase(pool: Pool): Promise<void> {
+  await pool.query(
+    'TRUNCATE events, ticket_tiers, bookings, booking_items, tickets RESTART IDENTITY CASCADE',
+  );
+  await seedDefaultEvent(pool);
+}
+
+export async function closeTestEnv({ app, pool }: TestEnv): Promise<void> {
+  await app.close();
+  await pool.end();
+}

@@ -7,6 +7,7 @@ import {
 import { z } from 'zod';
 import type { Config } from './config.js';
 import { createPool } from './db/pool.js';
+import { startSweeper, type Sweeper } from './jobs/release-expired-holds.js';
 import { bookingRoutes } from './modules/booking/booking.routes.js';
 import { createBookingService } from './modules/booking/booking.service.js';
 import { catalogRoutes } from './modules/catalog/catalog.routes.js';
@@ -40,7 +41,18 @@ export function buildApp(config: Config, deps: AppDependencies = {}): FastifyIns
   const pool = createPool(config.DATABASE_URL);
   // Without a listener, an idle connection dropped by Postgres crashes the process.
   pool.on('error', (err) => app.log.error({ err }, 'idle database connection error'));
-  app.addHook('onClose', () => pool.end());
+
+  let sweeper: Sweeper | undefined;
+  if (config.SWEEPER_INTERVAL_SECONDS > 0) {
+    app.addHook('onReady', () => {
+      sweeper = startSweeper(pool, config.SWEEPER_INTERVAL_SECONDS * 1000, app.log);
+    });
+  }
+  // Stop the sweeper before closing the pool, so a run isn't cut off mid-query.
+  app.addHook('onClose', async () => {
+    await sweeper?.stop();
+    await pool.end();
+  });
 
   app.register(catalogRoutes, { prefix: '/api', catalogService: createCatalogService(pool) });
   app.register(bookingRoutes, {

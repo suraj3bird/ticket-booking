@@ -293,3 +293,36 @@ export async function releaseHeldTickets(client: PoolClient, bookingId: string):
     [bookingId],
   );
 }
+
+/**
+ * Expires up to `limit` overdue bookings and frees their held tickets in one statement.
+ * - Bookings are locked first, like confirm does, so the two never deadlock.
+ * - SKIP LOCKED passes over a booking that confirm is working on. Confirm then
+ *   decides it, and a later run picks it up if it's still overdue.
+ * - A ticket that reserve already took for another booking has a new booking_id,
+ *   so it isn't touched here.
+ * Returns how many bookings were expired.
+ */
+export async function expireOverdueBookings(db: Queryable, limit: number): Promise<number> {
+  const { rows } = await db.query<{ expired: number }>(
+    `WITH overdue AS (
+       SELECT id FROM bookings
+       WHERE status IN ('PENDING', 'PROCESSING') AND hold_expires_at <= now()
+       ORDER BY hold_expires_at
+       LIMIT $1
+       FOR UPDATE SKIP LOCKED
+     ),
+     expired AS (
+       UPDATE bookings SET status = 'EXPIRED', updated_at = now()
+       WHERE id IN (SELECT id FROM overdue)
+       RETURNING id
+     ),
+     released AS (
+       UPDATE tickets SET status = 'AVAILABLE', booking_id = NULL, held_until = NULL
+       WHERE booking_id IN (SELECT id FROM expired) AND status = 'HELD'
+     )
+     SELECT count(*)::int AS expired FROM expired`,
+    [limit],
+  );
+  return rows[0]?.expired ?? 0;
+}

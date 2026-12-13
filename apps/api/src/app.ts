@@ -11,6 +11,8 @@ import { bookingRoutes } from './modules/booking/booking.routes.js';
 import { createBookingService } from './modules/booking/booking.service.js';
 import { catalogRoutes } from './modules/catalog/catalog.routes.js';
 import { createCatalogService } from './modules/catalog/catalog.service.js';
+import type { PaymentGateway } from './modules/payment/payment.gateway.js';
+import { createSimulatedGateway } from './modules/payment/simulated.gateway.js';
 import { registerErrorHandler } from './plugins/error-handler.js';
 
 const healthResponseSchema = z.object({ status: z.literal('ok') });
@@ -23,8 +25,12 @@ function loggerOptions(config: Config): FastifyServerOptions['logger'] {
   return { level: config.LOG_LEVEL };
 }
 
+export interface AppDependencies {
+  paymentGateway?: PaymentGateway;
+}
+
 // No listen() here, so tests can call inject() without opening a port.
-export function buildApp(config: Config): FastifyInstance {
+export function buildApp(config: Config, deps: AppDependencies = {}): FastifyInstance {
   const app = Fastify({ logger: loggerOptions(config) }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
@@ -39,7 +45,12 @@ export function buildApp(config: Config): FastifyInstance {
   app.register(catalogRoutes, { prefix: '/api', catalogService: createCatalogService(pool) });
   app.register(bookingRoutes, {
     prefix: '/api',
-    bookingService: createBookingService(pool, config.HOLD_TTL_SECONDS),
+    bookingService: createBookingService({
+      pool,
+      paymentGateway: deps.paymentGateway ?? createSimulatedGateway(config.PAYMENT_DELAY_MS),
+      holdTtlSeconds: config.HOLD_TTL_SECONDS,
+      log: app.log,
+    }),
   });
 
   // Don't check the DB here, or a short DB outage gets every instance restarted.

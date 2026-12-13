@@ -2,17 +2,32 @@ import type { BookingResponse, CreateBookingRequest } from '@ticket-booking/shar
 import type { Pool } from 'pg';
 import { withTransaction } from '../../db/tx.js';
 import { NotFoundError } from '../../errors.js';
-import { IdempotencyMismatchError, SoldOutError } from './booking.errors.js';
+import type { ChargeResult, PaymentGateway } from '../payment/payment.gateway.js';
+import {
+  HoldExpiredError,
+  IdempotencyMismatchError,
+  PaymentFailedError,
+  PaymentInProgressError,
+  SoldOutError,
+} from './booking.errors.js';
 import { buildOrderLines, hashRequest, orderTotalCents } from './booking.order.js';
 import {
+  claimForPayment,
+  countOrderedTickets,
   findBookingById,
   findBookingByKey,
+  findBookingForUser,
   findBookingItems,
   findTiersForEvent,
   holdTickets,
   insertBooking,
   insertBookingItems,
+  lockBooking,
   lockFreeTickets,
+  lockValidHeldTickets,
+  releaseHeldTickets,
+  sellTickets,
+  updateBookingStatus,
 } from './booking.repository.js';
 
 export interface ReserveInput {
@@ -27,11 +42,35 @@ export interface ReserveResult {
   created: boolean;
 }
 
-export interface BookingService {
-  reserve(input: ReserveInput): Promise<ReserveResult>;
+export interface PayInput {
+  bookingId: string;
+  userId: string;
+  paymentToken: string;
 }
 
-export function createBookingService(pool: Pool, holdTtlSeconds: number): BookingService {
+export interface BookingService {
+  reserve(input: ReserveInput): Promise<ReserveResult>;
+  pay(input: PayInput): Promise<BookingResponse>;
+  getBooking(bookingId: string, userId: string): Promise<BookingResponse>;
+}
+
+export interface WarnLogger {
+  warn(details: Record<string, unknown>, message: string): void;
+}
+
+export interface BookingServiceDeps {
+  pool: Pool;
+  paymentGateway: PaymentGateway;
+  holdTtlSeconds: number;
+  log: WarnLogger;
+}
+
+export function createBookingService({
+  pool,
+  paymentGateway,
+  holdTtlSeconds,
+  log,
+}: BookingServiceDeps): BookingService {
   async function loadBooking(bookingId: string): Promise<BookingResponse> {
     const booking = await findBookingById(pool, bookingId);
     if (!booking) {
@@ -46,6 +85,40 @@ export function createBookingService(pool: Pool, holdTtlSeconds: number): Bookin
       holdExpiresAt: booking.holdExpiresAt.toISOString(),
       serverTime: new Date().toISOString(),
     };
+  }
+
+  // Pay couldn't claim the booking: explain why from its current status.
+  async function explainUnclaimed(bookingId: string, userId: string): Promise<BookingResponse> {
+    const booking = await findBookingForUser(pool, bookingId, userId);
+    if (!booking) {
+      throw new NotFoundError('Booking not found', { bookingId });
+    }
+    if (booking.status === 'CONFIRMED') {
+      return loadBooking(bookingId); // already paid: answer again, never charge twice
+    }
+    if (booking.status === 'PROCESSING') {
+      throw new PaymentInProgressError();
+    }
+    throw new HoldExpiredError(); // EXPIRED, or PENDING whose hold has passed
+  }
+
+  // Second short transaction. Returns false if the hold ran out before we got here.
+  function confirm(bookingId: string): Promise<boolean> {
+    return withTransaction(pool, async (client) => {
+      const booking = await lockBooking(client, bookingId);
+      if (booking?.status !== 'PROCESSING') {
+        return false; // the sweeper expired it while the payment was running
+      }
+      const ticketIds = await lockValidHeldTickets(client, bookingId);
+      if (ticketIds.length === (await countOrderedTickets(client, bookingId))) {
+        await sellTickets(client, ticketIds);
+        await updateBookingStatus(client, bookingId, 'PROCESSING', 'CONFIRMED');
+        return true;
+      }
+      await releaseHeldTickets(client, bookingId);
+      await updateBookingStatus(client, bookingId, 'PROCESSING', 'EXPIRED');
+      return false;
+    });
   }
 
   return {
@@ -93,6 +166,51 @@ export function createBookingService(pool: Pool, holdTtlSeconds: number): Bookin
       });
 
       return { booking: await loadBooking(result.bookingId), created: result.created };
+    },
+
+    async pay({ bookingId, userId, paymentToken }) {
+      const claimed = await claimForPayment(pool, bookingId, userId);
+      if (!claimed) {
+        return explainUnclaimed(bookingId, userId);
+      }
+
+      // No transaction is open here: a slow provider must never hold ticket locks.
+      let result: ChargeResult;
+      try {
+        result = await paymentGateway.charge({
+          bookingId,
+          amountCents: claimed.totalCents,
+          paymentToken,
+        });
+      } catch (err) {
+        await updateBookingStatus(pool, bookingId, 'PROCESSING', 'PENDING');
+        throw err;
+      }
+
+      if (!result.approved) {
+        // Keep the hold so the user can retry. If the sweeper expired it meanwhile, say so.
+        if (!(await updateBookingStatus(pool, bookingId, 'PROCESSING', 'PENDING'))) {
+          throw new HoldExpiredError();
+        }
+        throw new PaymentFailedError(claimed.holdExpiresAt);
+      }
+
+      if (!(await confirm(bookingId))) {
+        log.warn(
+          { bookingId, paymentReference: result.reference, amountCents: claimed.totalCents },
+          'payment taken after the hold expired; needs a refund',
+        );
+        throw new HoldExpiredError();
+      }
+      return loadBooking(bookingId);
+    },
+
+    async getBooking(bookingId, userId) {
+      // Another user's booking is a 404, so ids can't be probed for existence.
+      if (!(await findBookingForUser(pool, bookingId, userId))) {
+        throw new NotFoundError('Booking not found', { bookingId });
+      }
+      return loadBooking(bookingId);
     },
   };
 }

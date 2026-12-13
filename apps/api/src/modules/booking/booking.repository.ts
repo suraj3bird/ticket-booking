@@ -191,3 +191,105 @@ export async function findBookingItems(
   );
   return rows;
 }
+
+export async function findBookingForUser(
+  db: Queryable,
+  bookingId: string,
+  userId: string,
+): Promise<BookingRow | undefined> {
+  const { rows } = await db.query<BookingRow>(
+    `SELECT ${BOOKING_COLUMNS} FROM bookings WHERE id = $1 AND user_id = $2`,
+    [bookingId, userId],
+  );
+  return rows[0];
+}
+
+/**
+ * PENDING -> PROCESSING, only while the hold is valid. A single conditional update,
+ * so when two pay requests race, exactly one gets the row and calls the gateway.
+ */
+export async function claimForPayment(
+  db: Queryable,
+  bookingId: string,
+  userId: string,
+): Promise<BookingRow | undefined> {
+  const { rows } = await db.query<BookingRow>(
+    `UPDATE bookings
+     SET status = 'PROCESSING', updated_at = now()
+     WHERE id = $1 AND user_id = $2 AND status = 'PENDING' AND hold_expires_at > now()
+     RETURNING ${BOOKING_COLUMNS}`,
+    [bookingId, userId],
+  );
+  return rows[0];
+}
+
+/** Changes status only if it is still `from`. Returns false if something else moved it first. */
+export async function updateBookingStatus(
+  db: Queryable,
+  bookingId: string,
+  from: BookingStatus,
+  to: BookingStatus,
+): Promise<boolean> {
+  const result = await db.query(
+    `UPDATE bookings SET status = $3, updated_at = now() WHERE id = $1 AND status = $2`,
+    [bookingId, from, to],
+  );
+  return result.rowCount === 1;
+}
+
+/**
+ * Locks the booking row. Confirm takes this lock before touching tickets, and the
+ * sweeper locks bookings first too (with SKIP LOCKED), so the two can never hold
+ * one lock each while waiting for the other.
+ */
+export async function lockBooking(
+  client: PoolClient,
+  bookingId: string,
+): Promise<BookingRow | undefined> {
+  const { rows } = await client.query<BookingRow>(
+    `SELECT ${BOOKING_COLUMNS} FROM bookings WHERE id = $1 FOR UPDATE`,
+    [bookingId],
+  );
+  return rows[0];
+}
+
+/**
+ * Locks this booking's tickets that are still validly held. A ticket whose hold ran
+ * out may already belong to someone else (reclaimed by reserve), so it isn't counted.
+ */
+export async function lockValidHeldTickets(
+  client: PoolClient,
+  bookingId: string,
+): Promise<string[]> {
+  const { rows } = await client.query<{ id: string }>(
+    `SELECT id FROM tickets
+     WHERE booking_id = $1 AND status = 'HELD' AND held_until > now()
+     FOR UPDATE`,
+    [bookingId],
+  );
+  return rows.map((row) => row.id);
+}
+
+export async function countOrderedTickets(db: Queryable, bookingId: string): Promise<number> {
+  const { rows } = await db.query<{ total: number }>(
+    'SELECT coalesce(sum(qty), 0)::int AS total FROM booking_items WHERE booking_id = $1',
+    [bookingId],
+  );
+  return rows[0]?.total ?? 0;
+}
+
+export async function sellTickets(client: PoolClient, ticketIds: string[]): Promise<void> {
+  await client.query(
+    `UPDATE tickets SET status = 'SOLD', held_until = NULL WHERE id = ANY($1::bigint[])`,
+    [ticketIds],
+  );
+}
+
+export async function releaseHeldTickets(client: PoolClient, bookingId: string): Promise<void> {
+  await client.query(
+    `UPDATE tickets
+     SET status = 'AVAILABLE', booking_id = NULL, held_until = NULL
+     WHERE booking_id = $1 AND status = 'HELD'`,
+    [bookingId],
+  );
+}

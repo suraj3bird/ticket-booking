@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 
 export function createPool(connectionString: string): Pool {
   return new Pool({
@@ -11,3 +11,6 @@ export function createPool(connectionString: string): Pool {
     idle_in_transaction_session_timeout: 10_000,
   });
 }
+
+// Repositories accept either, so the same function works inside or outside a transaction.
+export type Queryable = Pool | PoolClient;

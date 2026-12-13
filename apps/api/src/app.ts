@@ -7,6 +7,7 @@ import {
 import { z } from 'zod';
 import type { Config } from './config.js';
 import { createPool } from './db/pool.js';
+import { registerErrorHandler } from './plugins/error-handler.js';
 
 const healthResponseSchema = z.object({ status: z.literal('ok') });
 
@@ -24,6 +25,7 @@ export function buildApp(config: Config): FastifyInstance {
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  registerErrorHandler(app);
 
   const pool = createPool(config.DATABASE_URL);
   // Without a listener, an idle connection dropped by Postgres crashes the process.

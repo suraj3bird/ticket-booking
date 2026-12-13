@@ -14,6 +14,10 @@ export abstract class AppError extends Error {
   }
 }
 
+export class UnauthorizedError extends AppError {
+  readonly code = 'UNAUTHORIZED';
+}
+
 export class NotFoundError extends AppError {
   readonly code = 'NOT_FOUND';
 }

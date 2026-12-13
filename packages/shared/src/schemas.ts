@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ERROR_CODES, TIER_CODES } from './constants.js';
+import { BOOKING_STATUSES, ERROR_CODES, MAX_QTY_PER_TIER, TIER_CODES } from './constants.js';
 
 export const tierCodeSchema = z.enum(TIER_CODES);
 
@@ -18,6 +18,41 @@ export const eventSummarySchema = z.object({
 export const eventTiersResponseSchema = z.object({
   event: eventSummarySchema,
   tiers: z.array(tierAvailabilitySchema),
+});
+
+export const createBookingRequestSchema = z.object({
+  eventId: z.uuid(),
+  items: z
+    .array(
+      z.object({
+        tier: tierCodeSchema,
+        qty: z.number().int().min(1).max(MAX_QTY_PER_TIER),
+      }),
+    )
+    .min(1)
+    .max(TIER_CODES.length)
+    .refine((items) => new Set(items.map((item) => item.tier)).size === items.length, {
+      message: 'Each tier can only appear once',
+    }),
+});
+
+export const bookingStatusSchema = z.enum(BOOKING_STATUSES);
+
+export const bookingResponseSchema = z.object({
+  id: z.uuid(),
+  eventId: z.uuid(),
+  status: bookingStatusSchema,
+  items: z.array(
+    z.object({
+      tier: tierCodeSchema,
+      qty: z.number().int().positive(),
+      unitPriceCents: z.number().int().positive(),
+    }),
+  ),
+  totalCents: z.number().int().positive(),
+  holdExpiresAt: z.iso.datetime(),
+  // Lets the client run the hold countdown without trusting its own clock.
+  serverTime: z.iso.datetime(),
 });
 
 export const errorResponseSchema = z.object({

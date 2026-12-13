@@ -9,6 +9,11 @@ export const DEFAULT_EVENT_ID = 'd3140f45-424a-41dd-ba45-638f7ae507c4';
 export const ERROR_CODES = [
   'VALIDATION_ERROR',
   'BAD_REQUEST',
+  'UNAUTHORIZED',
   'NOT_FOUND',
+  'SOLD_OUT',
+  'IDEMPOTENCY_MISMATCH',
   'INTERNAL_ERROR',
 ] as const;
+
+export const BOOKING_STATUSES = ['PENDING', 'PROCESSING', 'CONFIRMED', 'EXPIRED'] as const;

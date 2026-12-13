@@ -18,6 +18,7 @@ export function createTestEnv(): TestEnv {
     PORT: 0,
     LOG_LEVEL: 'silent',
     DATABASE_URL: databaseUrl,
+    HOLD_TTL_SECONDS: 300,
   });
   return { app, pool: createPool(databaseUrl) };
 }

@@ -72,9 +72,10 @@ Web tests cover the pure helpers (money, hold countdown, sold-out details) and n
 | --- | --- |
 | `pnpm build` | Build all packages |
 | `pnpm test` | Run all tests (needs Docker) |
-| `pnpm typecheck` | Type-check all packages, including tests |
+| `pnpm typecheck` | Type-check all packages, tests and scripts |
 | `pnpm lint` | Run ESLint |
 | `pnpm format` | Format code with Prettier |
 | `pnpm format:check` | Check formatting without changing files |
 | `pnpm --filter api migrate` | Apply pending database migrations |
 | `pnpm --filter api seed` | Create the default concert (skips if it exists) |
+| `pnpm load-test` | Burst of parallel reserve requests against a running stack; prints latency and checks for overselling. Options: `--url`, `--requests`, `--concurrency`, `--tier`, `--qty` |

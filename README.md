@@ -7,13 +7,29 @@ The main goal is to never sell the same ticket twice, even when many users book 
 - `apps/web`: React + TypeScript frontend (Vite)
 - `packages/shared`: types and constants used by both
 
-## Prerequisites
+## Quick start (Docker only)
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:8080. This starts Postgres, runs the migrations and seed, then starts the API and the web app (served by nginx, which forwards `/api` to the API). Nothing else needs to be installed.
+
+To see a hold expire without waiting 5 minutes:
+
+```bash
+HOLD_TTL_SECONDS=60 docker compose up --build
+```
+
+Stop with `docker compose down`; add `-v` to also delete the database.
+
+## Prerequisites for development
 
 - Node.js 24 (see `.nvmrc`)
 - pnpm 11 (`corepack enable` picks the right version from `package.json`)
 - Docker, for Postgres
 
-## Running locally
+## Running locally for development
 
 ```bash
 pnpm install

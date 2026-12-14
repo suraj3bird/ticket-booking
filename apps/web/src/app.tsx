@@ -4,6 +4,7 @@ import { useUser } from './features/user/user-context';
 import { UserPicker } from './features/user/user-picker';
 import { BookingPage } from './pages/booking-page';
 import { HomePage } from './pages/home-page';
+import { NotFoundPage } from './pages/not-found-page';
 
 export function App(): ReactElement {
   const { userId } = useUser();
@@ -22,7 +23,7 @@ export function App(): ReactElement {
           {/* Keyed by user, so switching user starts with an empty cart. */}
           <Route path="/" element={<HomePage key={userId} />} />
           <Route path="/bookings/:bookingId" element={<BookingPage key={userId} />} />
-          <Route path="*" element={<p>Page not found.</p>} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
     </>

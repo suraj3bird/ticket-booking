@@ -46,7 +46,9 @@ pnpm --filter api migrate && pnpm --filter api seed
 pnpm test
 ```
 
-Tests run against a real Postgres started in Docker by Testcontainers, so Docker must be running. No local database setup is needed for them.
+API tests run against a real Postgres started in Docker by Testcontainers, so Docker must be running. No local database setup is needed for them.
+
+Web tests cover the pure helpers (money, hold countdown, sold-out details) and need nothing running. Run one side with `pnpm --filter api test` or `pnpm --filter web test`.
 
 ## Commands
 

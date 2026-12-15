@@ -7,6 +7,7 @@ export interface Cart {
   quantities: CartQuantities;
   /** Request items in a fixed tier order, without zero lines. */
   items: CreateBookingRequest['items'];
+  totalQty: number;
   setQty: (tier: TierCode, qty: number) => void;
 }
 
@@ -18,9 +19,11 @@ export function useCart(): Cart {
     return qty > 0 ? [{ tier, qty }] : [];
   });
 
+  const totalQty = items.reduce((sum, item) => sum + item.qty, 0);
+
   function setQty(tier: TierCode, qty: number): void {
     setQuantities((current) => ({ ...current, [tier]: Math.max(0, qty) }));
   }
 
-  return { quantities, items, setQty };
+  return { quantities, items, totalQty, setQty };
 }

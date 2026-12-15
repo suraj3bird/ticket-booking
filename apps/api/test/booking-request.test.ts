@@ -6,20 +6,28 @@ function parse(items: unknown): boolean {
 }
 
 describe('createBookingRequestSchema', () => {
-  it('accepts one entry per tier with qty 1 to 10', () => {
+  it('accepts one entry per tier, up to 10 tickets in total', () => {
     expect(
       parse([
         { tier: 'VIP', qty: 1 },
-        { tier: 'FRONT_ROW', qty: 10 },
+        { tier: 'FRONT_ROW', qty: 4 },
         { tier: 'GA', qty: 5 },
       ]),
     ).toBe(true);
+    expect(parse([{ tier: 'GA', qty: 10 }])).toBe(true);
   });
 
   it.each([
     ['no items', []],
     ['qty 0', [{ tier: 'GA', qty: 0 }]],
     ['qty 11', [{ tier: 'GA', qty: 11 }]],
+    [
+      '11 tickets across tiers',
+      [
+        { tier: 'VIP', qty: 5 },
+        { tier: 'GA', qty: 6 },
+      ],
+    ],
     ['a fractional qty', [{ tier: 'GA', qty: 1.5 }]],
     ['an unknown tier', [{ tier: 'BALCONY', qty: 1 }]],
     [

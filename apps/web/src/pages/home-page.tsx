@@ -1,4 +1,4 @@
-import { DEFAULT_EVENT_ID, MAX_QTY_PER_TIER, type TierCode } from '@ticket-booking/shared';
+import { DEFAULT_EVENT_ID, MAX_TICKETS_PER_ORDER, type TierCode } from '@ticket-booking/shared';
 import { useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 import { Alert } from '../components/alert';
@@ -59,16 +59,21 @@ export function HomePage(): ReactElement {
   return (
     <div className="home-layout">
       <TierList
-        renderActions={(tier) => (
-          <QuantityStepper
-            label={TIER_LABELS[tier.code]}
-            value={cart.quantities[tier.code] ?? 0}
-            max={Math.min(MAX_QTY_PER_TIER, tier.available)}
-            onChange={(qty) => changeQty(tier.code, qty)}
-            // A cart change mid-request would drop the response and strand the hold.
-            disabled={mutation.isPending}
-          />
-        )}
+        renderActions={(tier) => {
+          const value = cart.quantities[tier.code] ?? 0;
+          // Room left in the order, shared across tiers.
+          const roomLeft = MAX_TICKETS_PER_ORDER - cart.totalQty;
+          return (
+            <QuantityStepper
+              label={TIER_LABELS[tier.code]}
+              value={value}
+              max={Math.min(value + roomLeft, tier.available)}
+              onChange={(qty) => changeQty(tier.code, qty)}
+              // A cart change mid-request would drop the response and strand the hold.
+              disabled={mutation.isPending}
+            />
+          );
+        }}
       />
       <CartSummary
         items={cart.items}

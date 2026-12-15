@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   BOOKING_STATUSES,
   ERROR_CODES,
-  MAX_QTY_PER_TIER,
+  MAX_TICKETS_PER_ORDER,
   PAYMENT_SIMULATIONS,
   TIER_CODES,
 } from './constants.js';
@@ -32,13 +32,16 @@ export const createBookingRequestSchema = z.object({
     .array(
       z.object({
         tier: tierCodeSchema,
-        qty: z.number().int().min(1).max(MAX_QTY_PER_TIER),
+        qty: z.number().int().min(1).max(MAX_TICKETS_PER_ORDER),
       }),
     )
     .min(1)
     .max(TIER_CODES.length)
     .refine((items) => new Set(items.map((item) => item.tier)).size === items.length, {
       message: 'Each tier can only appear once',
+    })
+    .refine((items) => items.reduce((sum, item) => sum + item.qty, 0) <= MAX_TICKETS_PER_ORDER, {
+      message: `At most ${MAX_TICKETS_PER_ORDER} tickets per order`,
     }),
 });
 

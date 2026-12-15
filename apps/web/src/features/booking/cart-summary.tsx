@@ -1,4 +1,8 @@
-import type { CreateBookingRequest, TierAvailability } from '@ticket-booking/shared';
+import {
+  MAX_TICKETS_PER_ORDER,
+  type CreateBookingRequest,
+  type TierAvailability,
+} from '@ticket-booking/shared';
 import type { ReactElement, ReactNode } from 'react';
 import { Button } from '../../components/button';
 import { formatCents } from '../../lib/money';
@@ -25,6 +29,7 @@ export function CartSummary({
     return { ...item, lineCents: priceCents * item.qty };
   });
   const totalCents = lines.reduce((sum, line) => sum + line.lineCents, 0);
+  const totalQty = lines.reduce((sum, line) => sum + line.qty, 0);
 
   return (
     <aside className="cart" aria-labelledby="cart-title">
@@ -53,7 +58,10 @@ export function CartSummary({
       <Button disabled={lines.length === 0} loading={submitting} onClick={onReserve}>
         Reserve tickets
       </Button>
-      <p className="muted small">Your tickets are held for a few minutes while you pay.</p>
+      <p className="muted small">
+        {totalQty} of {MAX_TICKETS_PER_ORDER} tickets per order. Your tickets are held for a few
+        minutes while you pay.
+      </p>
     </aside>
   );
 }

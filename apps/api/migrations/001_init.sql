@@ -33,7 +33,7 @@ CREATE TABLE bookings (
 CREATE TABLE booking_items (
   booking_id       uuid NOT NULL REFERENCES bookings (id),
   tier_id          bigint NOT NULL REFERENCES ticket_tiers (id),
-  -- Upper bound matches MAX_QTY_PER_TIER in packages/shared.
+  -- Upper bound matches MAX_TICKETS_PER_ORDER in packages/shared.
   qty              integer NOT NULL CHECK (qty BETWEEN 1 AND 10),
   unit_price_cents integer NOT NULL CHECK (unit_price_cents > 0),
   PRIMARY KEY (booking_id, tier_id)

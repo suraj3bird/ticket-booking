@@ -132,13 +132,49 @@ pnpm --filter api migrate && pnpm --filter api seed
 
 ## Tests
 
+Needs Node 24, pnpm 11 and Docker running. The API tests start their own throwaway Postgres in Docker (Testcontainers), so no database setup is needed and your data is never touched.
+
 ```bash
-pnpm test
+pnpm install
+pnpm build    # the apps import the built shared package
+pnpm test     # 44 API tests + 20 web tests, about 10 seconds once the Postgres image is pulled
 ```
 
-API tests run against a real Postgres started in Docker by Testcontainers, so Docker must be running. No local database setup is needed for them.
+What the API tests prove, against a real Postgres (the locking is Postgres behaviour, so it is never mocked):
 
-Web tests cover the pure helpers (money, hold countdown, sold-out details) and need nothing running. Run one side with `pnpm --filter api test` or `pnpm --filter web test`.
+| Test file | What it shows |
+| --- | --- |
+| `concurrency.test.ts` | 200 users race for 10 tickets: exactly 10 win, 190 get 409, no ticket is linked to two bookings. Mixed multi-tier orders don't block each other |
+| `idempotency.test.ts` | The same request sent 5 times at once makes one booking; the same key with a different body gets 422 |
+| `pay.test.ts` | Two payments at once give one charge and one 409; paying twice never charges twice; a declined card keeps the hold |
+| `hold-expiry.test.ts` | Expired holds can be taken by others; paying after or during expiry gets 410 without selling the tickets |
+| `sweeper.test.ts` | Only overdue bookings are expired, and tickets another booking took are left alone |
+| `reserve.test.ts`, `my-bookings.test.ts`, `catalog.test.ts` | Endpoint behaviour: all-or-nothing orders, a user's own bookings only, availability counts |
+| `booking-order.test.ts`, `booking-request.test.ts` | Pricing, request hashing and validation (including the 10-tickets-per-order limit) |
+
+The web tests (`apps/web/src/**/*.test.ts`) cover money formatting, the hold countdown, booking status display and sold-out details.
+
+Run part of the suite:
+
+```bash
+pnpm --filter api test                # API only
+pnpm --filter web test                # web only
+pnpm --filter api test concurrency    # one file, matched by name
+```
+
+[docs/concurrency.md](docs/concurrency.md#how-we-know-it-works) lists the bugs we put in on purpose to check that these tests catch them.
+
+### Load test
+
+Fires many parallel bookings at the running app and checks that nothing was oversold:
+
+```bash
+docker compose up --build -d --wait
+pnpm build    # if you haven't already
+pnpm load-test --requests 2000 --concurrency 200 --tier VIP
+```
+
+Expected: 100 requests get 201, the other 1,900 get 409, and the last line reads `Inventory 100 before, 0 after, 100 held by successful requests: consistent`. The run holds tickets in the database, so reset afterwards with `docker compose down -v`.
 
 ## Commands
 

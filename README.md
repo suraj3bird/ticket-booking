@@ -31,6 +31,7 @@ Stop with `docker compose down`; add `-v` to also delete the database.
 - Stock: VIP 100 at $100, Front Row 200 at $50, GA 5,000 at $10.
 - Prices are stored and computed on the server in integer cents. Display currency is USD only.
 - One order can mix tiers and is all-or-nothing: if any tier is short, nothing is held.
+- Tickets are shown as live counts per tier. Each ticket is still tracked as its own row in the database; the UI just doesn't draw a seat map.
 - At most 10 tickets per order, across all tiers. A user can place more than one order; a per-user limit is future work.
 - Reserving holds tickets for 5 minutes (`HOLD_TTL_SECONDS`). After that they go back on sale.
 - A declined card keeps the hold, so the user can retry until it runs out.

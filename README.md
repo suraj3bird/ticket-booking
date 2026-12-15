@@ -87,6 +87,9 @@ The full list, with what each choice cost: [docs/trade-offs.md](docs/trade-offs.
 
 ## Documentation
 
+![Production architecture](docs/images/architecture.svg)
+
+
 | Doc | What's in it |
 | --- | --- |
 | [docs/api.md](docs/api.md) | Endpoints, request and response shapes, status and error codes |

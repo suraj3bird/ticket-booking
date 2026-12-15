@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="820" viewBox="0 0 1400 820" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3b4cca"/>
+    </marker>
+    <marker id="arrow-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5f6368"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #c4c7cc; stroke-width: 1.5; }
+      .title { font-size: 17px; font-weight: 700; fill: #1a1a1a; }
+      .sub { font-size: 13px; fill: #5f6368; }
+      .label { font-size: 12.5px; fill: #3b4cca; font-weight: 600; }
+      .label-grey { font-size: 12.5px; fill: #5f6368; font-weight: 600; }
+      .flow { stroke: #3b4cca; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .repl { stroke: #5f6368; stroke-width: 2; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrow-grey); }
+      .region { fill: #eef1fb; stroke: #3b4cca; stroke-width: 1.5; stroke-dasharray: 2 0; }
+      .region2 { fill: #f1f3f4; stroke: #9aa0a6; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .region-title { font-size: 14px; font-weight: 700; fill: #3b4cca; letter-spacing: 0.3px; }
+      .region2-title { font-size: 14px; font-weight: 700; fill: #5f6368; letter-spacing: 0.3px; }
+      .db { fill: #ffffff; stroke: #3b4cca; stroke-width: 1.5; }
+      .db-grey { fill: #ffffff; stroke: #9aa0a6; stroke-width: 1.5; }
+      .note { fill: #fff8e1; stroke: #e0b84f; stroke-width: 1.2; }
+      .note-title { font-size: 14px; font-weight: 700; fill: #6b4a00; }
+      .note-text { font-size: 13px; fill: #3d3d3d; }
+      .mono { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 12.5px; fill: #3d3d3d; }
+    </style>
+  </defs>
+
+  <rect width="1400" height="820" fill="#f6f7f9"/>
+
+  <!-- Heading -->
+  <text x="40" y="48" font-size="24" font-weight="700" fill="#1a1a1a">Concert ticket booking: production architecture</text>
+  <text x="40" y="74" class="sub">One region takes all writes, so ticket locking never needs cross-region coordination. Reads and the page are served close to each user.</text>
+
+  <!-- Users -->
+  <rect x="40" y="330" width="170" height="96" rx="10" class="box"/>
+  <text x="125" y="368" text-anchor="middle" class="title">Users</text>
+  <text x="125" y="390" text-anchor="middle" class="sub">browsers, worldwide</text>
+  <text x="125" y="408" text-anchor="middle" class="sub">React app</text>
+
+  <!-- CDN -->
+  <rect x="280" y="170" width="200" height="110" rx="10" class="box"/>
+  <text x="380" y="204" text-anchor="middle" class="title">CDN</text>
+  <text x="380" y="228" text-anchor="middle" class="sub">static web app</text>
+  <text x="380" y="248" text-anchor="middle" class="sub">tier counts cached 1–2 s</text>
+
+  <!-- Load balancer -->
+  <rect x="280" y="470" width="200" height="110" rx="10" class="box"/>
+  <text x="380" y="504" text-anchor="middle" class="title">Global load balancer</text>
+  <text x="380" y="528" text-anchor="middle" class="sub">TLS ends near the user</text>
+  <text x="380" y="548" text-anchor="middle" class="sub">health checks</text>
+
+  <!-- User flows -->
+  <path d="M210,360 C245,360 245,225 278,225" class="flow"/>
+  <text x="44" y="300" class="label">page, tier counts</text>
+  <path d="M210,400 C245,400 245,525 278,525" class="flow"/>
+  <text x="44" y="456" class="label">/api: reserve,</text>
+  <text x="44" y="472" class="label">pay, bookings</text>
+  <path d="M380,280 V468" class="flow"/>
+  <text x="390" y="380" class="label">cache miss</text>
+
+  <!-- Primary region -->
+  <rect x="540" y="110" width="610" height="560" rx="16" class="region"/>
+  <text x="1130" y="140" text-anchor="end" class="region-title">PRIMARY REGION · ALL WRITES</text>
+
+  <!-- API instances -->
+  <rect x="570" y="165" width="190" height="72" rx="10" class="box"/>
+  <text x="665" y="195" text-anchor="middle" class="title">API + sweeper</text>
+  <text x="665" y="217" text-anchor="middle" class="sub">zone a · stateless</text>
+  <rect x="570" y="255" width="190" height="72" rx="10" class="box"/>
+  <text x="665" y="285" text-anchor="middle" class="title">API + sweeper</text>
+  <text x="665" y="307" text-anchor="middle" class="sub">zone b · stateless</text>
+  <rect x="570" y="345" width="190" height="72" rx="10" class="box"/>
+  <text x="665" y="375" text-anchor="middle" class="title">API + sweeper</text>
+  <text x="665" y="397" text-anchor="middle" class="sub">zone c · stateless</text>
+
+  <path d="M480,525 C525,525 525,201 568,201" class="flow"/>
+  <path d="M480,525 C530,525 530,291 568,291" class="flow"/>
+  <path d="M480,525 C535,525 535,381 568,381" class="flow"/>
+
+  <!-- PgBouncer -->
+  <rect x="805" y="255" width="155" height="72" rx="10" class="box"/>
+  <text x="882" y="285" text-anchor="middle" class="title">PgBouncer</text>
+  <text x="882" y="307" text-anchor="middle" class="sub">connection pooler</text>
+  <path d="M760,201 C785,201 785,280 803,280" class="flow"/>
+  <path d="M760,291 H803" class="flow"/>
+  <path d="M760,381 C785,381 785,302 803,302" class="flow"/>
+
+  <!-- Postgres primary -->
+  <path d="M1000,248 V328 A65,16 0 0 0 1130,328 V248" class="db"/>
+  <ellipse cx="1065" cy="248" rx="65" ry="16" class="db"/>
+  <text x="1065" y="290" text-anchor="middle" class="title">Postgres</text>
+  <text x="1065" y="310" text-anchor="middle" class="sub">primary · zone a</text>
+  <path d="M960,291 H998" class="flow"/>
+
+  <!-- Sync standby -->
+  <path d="M1000,478 V558 A65,16 0 0 0 1130,558 V478" class="db"/>
+  <ellipse cx="1065" cy="478" rx="65" ry="16" class="db"/>
+  <text x="1065" y="520" text-anchor="middle" class="title">Postgres</text>
+  <text x="1065" y="540" text-anchor="middle" class="sub">sync standby · zone b</text>
+  <path d="M1065,346 V460" class="repl"/>
+  <text x="1075" y="408" class="label-grey">sync,</text>
+  <text x="1075" y="424" class="label-grey">auto failover</text>
+
+  <!-- Concurrency note -->
+  <rect x="570" y="450" width="395" height="196" rx="10" class="note"/>
+  <text x="590" y="478" class="note-title">How double-booking is prevented</text>
+  <text x="590" y="504" class="note-text">One row per ticket. Reserve is one short transaction:</text>
+  <text x="602" y="526" class="mono">SELECT … FOR UPDATE SKIP LOCKED</text>
+  <text x="590" y="550" class="note-text">Concurrent buyers skip locked rows, never wait.</text>
+  <text x="590" y="574" class="note-text">Pay runs with no lock held; a PROCESSING claim</text>
+  <text x="590" y="592" class="note-text">stops double charges. Confirm locks the booking,</text>
+  <text x="590" y="610" class="note-text">then its tickets. The sweeper frees expired holds.</text>
+  <text x="590" y="632" class="note-text">CHECK and UNIQUE constraints are the last line.</text>
+
+  <!-- Payment provider -->
+  <rect x="1190" y="165" width="180" height="100" rx="10" class="box"/>
+  <text x="1280" y="200" text-anchor="middle" class="title">Payment provider</text>
+  <text x="1280" y="222" text-anchor="middle" class="sub">simulated here</text>
+  <text x="1280" y="240" text-anchor="middle" class="sub">success / fail</text>
+  <path d="M720,165 V98 H1280 V163" class="flow"/>
+  <text x="850" y="92" class="label">charge, with no database lock held</text>
+
+  <!-- Standby region -->
+  <rect x="1190" y="450" width="180" height="220" rx="16" class="region2"/>
+  <text x="1206" y="478" class="region2-title">STANDBY REGION</text>
+  <path d="M1215,540 V610 A65,16 0 0 0 1345,610 V540" class="db-grey"/>
+  <ellipse cx="1280" cy="540" rx="65" ry="16" class="db-grey"/>
+  <text x="1280" y="580" text-anchor="middle" class="title">Postgres</text>
+  <text x="1280" y="600" text-anchor="middle" class="sub">async replica</text>
+  <text x="1280" y="652" text-anchor="middle" class="sub">promoted if region lost</text>
+  <path d="M1130,290 H1170 V560 H1213" class="repl"/>
+  <text x="1186" y="440" class="label-grey" transform="rotate(-90 1186 440)">async</text>
+
+  <!-- Legend -->
+  <rect x="40" y="700" width="1330" height="90" rx="10" class="box"/>
+  <path d="M64,732 H124" class="flow"/>
+  <text x="136" y="737" class="sub">request path</text>
+  <path d="M260,732 H320" class="repl"/>
+  <text x="332" y="737" class="sub">replication</text>
+  <rect x="456" y="722" width="22" height="18" rx="4" class="note"/>
+  <text x="490" y="737" class="sub">concurrency design</text>
+  <text x="64" y="770" class="sub">Built in this repo (Docker Compose): nginx serving the app and proxying /api, one API with its sweeper, one Postgres. The rest is the production design from docs/availability.md and docs/scaling.md.</text>
+</svg>

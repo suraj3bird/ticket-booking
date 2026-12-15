@@ -87,18 +87,9 @@ The full list, with what each choice cost: [docs/trade-offs.md](docs/trade-offs.
 
 ## Documentation
 
-![Production architecture](docs/images/architecture.svg)
 
+Concert Ticket Booking architecture board on [Miro](https://miro.com/app/board/uXjVECsBpGs=/?share_link_id=688026993704).
 
-| Doc | What's in it |
-| --- | --- |
-| [docs/api.md](docs/api.md) | Endpoints, request and response shapes, status and error codes |
-| [docs/concurrency.md](docs/concurrency.md) | How double-booking is prevented, every race we handle, and how we tested it |
-| [docs/scaling.md](docs/scaling.md) | Load at 1M daily users and 50k at once, how each part scales, and how p95 stays under 500 ms |
-| [docs/availability.md](docs/availability.md) | 99.99% availability, what happens in each failure, and serving users worldwide |
-| [docs/trade-offs.md](docs/trade-offs.md) | The choices we made, what each one cost, and future work |
-| [docs/architecture.md](docs/architecture.md) | Component and sequence diagrams |
-| [docs/adr/](docs/adr/) | Decision records: [locking](docs/adr/001-locking.md), [hold, pay, confirm](docs/adr/002-hold-pay-confirm.md), [idempotency](docs/adr/003-idempotency.md), [global design](docs/adr/004-global-design.md) |
 
 ## Prerequisites for development
 
@@ -178,6 +169,36 @@ pnpm load-test --requests 2000 --concurrency 200 --tier VIP
 ```
 
 Expected: 100 requests get 201, the other 1,900 get 409, and the last line reads `Inventory 100 before, 0 after, 100 held by successful requests: consistent`. The run holds tickets in the database, so reset afterwards with `docker compose down -v`.
+
+### Results
+
+Latest run on a laptop (Apple Silicon, Docker Desktop):
+
+| Suite | Result | Time |
+| --- | --- | --- |
+| API | 44 of 44 passed (10 files) | 5.3 s |
+| Web | 20 of 20 passed (4 files) | 0.2 s |
+
+Key checks from that run:
+
+| Check | Outcome | Time |
+| --- | --- | --- |
+| 200 users race for 10 GA tickets | 10 got 201, 190 got 409, no ticket in two bookings | 172 ms |
+| Multi-tier orders racing in opposite order | No deadlock, every order finished | 70 ms |
+| Same booking request sent 5 times at once | One booking created | 112 ms |
+| Two payments for one booking at once | One charge, the other got 409 | 97 ms |
+| Payment after the hold ran out | 410, no charge, tickets not sold | 51 ms |
+
+To check the tests catch real bugs, we broke the code on purpose 8 times (removed the row lock, skipped the idempotency hash, let payment skip its checks, and so on). All 8 are caught by the current tests (one needed a new test first). Removing the row lock let 43 of 200 buyers "get" one of only 10 tickets. The full list is in [docs/concurrency.md](docs/concurrency.md#how-we-know-it-works).
+
+Load test against the full Docker stack:
+
+| Run | Result | p50 | p95 | p99 |
+| --- | --- | --- | --- | --- |
+| 1,000 requests for GA, 100 at a time | 1,000 held, 1,406 requests/s | 63 ms | 146 ms | 193 ms |
+| 2,000 buyers for 100 VIP, 200 at a time | 100 held, 1,900 sold out, 3,341 requests/s | 54 ms | 95 ms | 122 ms |
+
+Both runs ended with inventory matching the successful requests exactly, and p95 stayed well under the 500 ms target. The contended run is faster: with `SKIP LOCKED`, losing buyers get their 409 straight away instead of waiting on a lock.
 
 ## Commands
 

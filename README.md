@@ -32,7 +32,7 @@ Stop with `docker compose down`; add `-v` to also delete the database.
 - Prices are stored and computed on the server in integer cents. Display currency is USD only.
 - One order can mix tiers and is all-or-nothing: if any tier is short, nothing is held.
 - Tickets are shown as live counts per tier. Each ticket is still tracked as its own row in the database; the UI just doesn't draw a seat map.
-- At most 10 tickets per order, across all tiers. A user can place more than one order; a per-user limit is future work.
+- At most 10 tickets per order, across all tiers. A user can place more than one order;
 - Reserving holds tickets for 5 minutes (`HOLD_TTL_SECONDS`). After that they go back on sale.
 - A declined card keeps the hold, so the user can retry until it runs out.
 - There is no login. The user is picked from a dropdown (alice, bob, carol) and sent as an `x-user-id` header.
@@ -82,7 +82,7 @@ The full list, with what each choice cost: [docs/trade-offs.md](docs/trade-offs.
 - **Raw SQL over an ORM:** the locking and transaction boundaries are visible to reviewers.
 - **REST over GraphQL:** HTTP status codes per outcome, CDN caching, and a natural place for the idempotency key.
 - **A declined card keeps the hold:** the user can retry until it expires instead of losing their tickets to a typo.
-- **No refunds:** a payment that completes after its hold expired is logged as needing a refund. Reconciling with the payment provider is the top item of future work.
+- **No refunds:** No refund policy as of now.
 - **Polling over websockets:** cacheable and stateless; counts a few seconds old are fine.
 
 ## Documentation

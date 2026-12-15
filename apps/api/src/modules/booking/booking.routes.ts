@@ -1,4 +1,5 @@
 import {
+  bookingListResponseSchema,
   bookingResponseSchema,
   createBookingRequestSchema,
   payBookingRequestSchema,
@@ -39,6 +40,12 @@ export const bookingRoutes: FastifyPluginAsyncZod<BookingRoutesOptions> = async 
       });
       return reply.status(created ? 201 : 200).send(booking);
     },
+  );
+
+  app.get(
+    '/bookings',
+    { schema: { response: { 200: bookingListResponseSchema } } },
+    async (request) => ({ bookings: await bookingService.listBookings(request.userId) }),
   );
 
   app.get(

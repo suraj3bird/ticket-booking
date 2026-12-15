@@ -12,12 +12,16 @@ import {
 } from './booking.errors.js';
 import { buildOrderLines, hashRequest, orderTotalCents } from './booking.order.js';
 import {
+  type BookingItemRow,
+  type BookingRow,
   claimForPayment,
   countOrderedTickets,
   findBookingById,
   findBookingByKey,
   findBookingForUser,
   findBookingItems,
+  findBookingsForUser,
+  findItemsForBookings,
   findTiersForEvent,
   holdTickets,
   insertBooking,
@@ -52,6 +56,23 @@ export interface BookingService {
   reserve(input: ReserveInput): Promise<ReserveResult>;
   pay(input: PayInput): Promise<BookingResponse>;
   getBooking(bookingId: string, userId: string): Promise<BookingResponse>;
+  listBookings(userId: string): Promise<BookingResponse[]>;
+}
+
+// Enough for any real user's history; a full history page would paginate.
+const MY_BOOKINGS_LIMIT = 50;
+
+function toResponse(booking: BookingRow, items: BookingItemRow[]): BookingResponse {
+  return {
+    id: booking.id,
+    eventId: booking.eventId,
+    status: booking.status,
+    items,
+    totalCents: booking.totalCents,
+    holdExpiresAt: booking.holdExpiresAt.toISOString(),
+    createdAt: booking.createdAt.toISOString(),
+    serverTime: new Date().toISOString(),
+  };
 }
 
 export interface WarnLogger {
@@ -76,15 +97,7 @@ export function createBookingService({
     if (!booking) {
       throw new NotFoundError('Booking not found', { bookingId });
     }
-    return {
-      id: booking.id,
-      eventId: booking.eventId,
-      status: booking.status,
-      items: await findBookingItems(pool, bookingId),
-      totalCents: booking.totalCents,
-      holdExpiresAt: booking.holdExpiresAt.toISOString(),
-      serverTime: new Date().toISOString(),
-    };
+    return toResponse(booking, await findBookingItems(pool, bookingId));
   }
 
   // Pay couldn't claim the booking: explain why from its current status.
@@ -211,6 +224,15 @@ export function createBookingService({
         throw new NotFoundError('Booking not found', { bookingId });
       }
       return loadBooking(bookingId);
+    },
+
+    async listBookings(userId) {
+      const bookings = await findBookingsForUser(pool, userId, MY_BOOKINGS_LIMIT);
+      const items = await findItemsForBookings(
+        pool,
+        bookings.map((booking) => booking.id),
+      );
+      return bookings.map((booking) => toResponse(booking, items.get(booking.id) ?? []));
     },
   };
 }

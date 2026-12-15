@@ -15,6 +15,7 @@ export interface BookingRow {
   requestHash: string;
   totalCents: number;
   holdExpiresAt: Date;
+  createdAt: Date;
 }
 
 export interface BookingItemRow {
@@ -44,7 +45,8 @@ const BOOKING_COLUMNS = `
   status,
   request_hash AS "requestHash",
   total_cents AS "totalCents",
-  hold_expires_at AS "holdExpiresAt"`;
+  hold_expires_at AS "holdExpiresAt",
+  created_at AS "createdAt"`;
 
 /** Tiers in id order. Reserve walks this list, which fixes the order rows are locked in. */
 export async function findTiersForEvent(db: Queryable, eventId: string): Promise<TierRow[]> {
@@ -190,6 +192,43 @@ export async function findBookingItems(
     [bookingId],
   );
   return rows;
+}
+
+/** A user's bookings, newest first. */
+export async function findBookingsForUser(
+  db: Queryable,
+  userId: string,
+  limit: number,
+): Promise<BookingRow[]> {
+  const { rows } = await db.query<BookingRow>(
+    `SELECT ${BOOKING_COLUMNS} FROM bookings
+     WHERE user_id = $1
+     ORDER BY created_at DESC, id
+     LIMIT $2`,
+    [userId, limit],
+  );
+  return rows;
+}
+
+/** Items for several bookings in one query, grouped by booking id. */
+export async function findItemsForBookings(
+  db: Queryable,
+  bookingIds: string[],
+): Promise<Map<string, BookingItemRow[]>> {
+  const { rows } = await db.query<BookingItemRow & { bookingId: string }>(
+    `SELECT i.booking_id AS "bookingId", t.code AS tier, i.qty,
+            i.unit_price_cents AS "unitPriceCents"
+     FROM booking_items i
+     JOIN ticket_tiers t ON t.id = i.tier_id
+     WHERE i.booking_id = ANY($1::uuid[])
+     ORDER BY t.id`,
+    [bookingIds],
+  );
+  const byBooking = new Map<string, BookingItemRow[]>();
+  for (const { bookingId, ...item } of rows) {
+    byBooking.set(bookingId, [...(byBooking.get(bookingId) ?? []), item]);
+  }
+  return byBooking;
 }
 
 export async function findBookingForUser(

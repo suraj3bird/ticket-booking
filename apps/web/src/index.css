@@ -228,8 +228,10 @@ select:focus-visible {
   border-radius: var(--radius);
 }
 
+/* Muted rather than faded with opacity, so the text keeps AA contrast. */
 .tier-card-sold-out {
-  opacity: 0.6;
+  background: var(--bg);
+  color: var(--muted);
 }
 
 .tier-name {
@@ -437,4 +439,87 @@ a.button-secondary {
 
 .panel > a:not(.button) {
   justify-self: start;
+}
+
+/* Navigation */
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.header-nav a {
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.header-nav a.active {
+  color: var(--primary);
+}
+
+/* My bookings */
+
+.booking-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.booking-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.booking-item-expired {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.booking-item-summary {
+  font-weight: 600;
+}
+
+.booking-item-side {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: end;
+}
+
+.status {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--info);
+}
+
+.status-confirmed {
+  background: var(--success);
+}
+
+.status-pending,
+.status-processing {
+  background: var(--warning);
+  color: var(--warning-text);
+}
+
+.status-expired {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.empty {
+  margin-top: 1rem;
 }

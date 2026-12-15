@@ -60,8 +60,13 @@ export const bookingResponseSchema = z.object({
   ),
   totalCents: z.number().int().positive(),
   holdExpiresAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
   // Lets the client run the hold countdown without trusting its own clock.
   serverTime: z.iso.datetime(),
+});
+
+export const bookingListResponseSchema = z.object({
+  bookings: z.array(bookingResponseSchema),
 });
 
 export const payBookingRequestSchema = z.object({

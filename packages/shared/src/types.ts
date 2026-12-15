@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { BOOKING_STATUSES, ERROR_CODES, TIER_CODES } from './constants.js';
 import type {
+  bookingListResponseSchema,
   bookingResponseSchema,
   createBookingRequestSchema,
   errorResponseSchema,
@@ -24,5 +25,7 @@ export type ErrorResponse = z.infer<typeof errorResponseSchema>;
 export type CreateBookingRequest = z.infer<typeof createBookingRequestSchema>;
 
 export type BookingResponse = z.infer<typeof bookingResponseSchema>;
+
+export type BookingListResponse = z.infer<typeof bookingListResponseSchema>;
 
 export type PayBookingRequest = z.infer<typeof payBookingRequestSchema>;

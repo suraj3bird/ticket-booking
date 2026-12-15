@@ -1,7 +1,9 @@
 import {
+  bookingListResponseSchema,
   bookingResponseSchema,
   errorResponseSchema,
   eventTiersResponseSchema,
+  type BookingListResponse,
   type BookingResponse,
   type CreateBookingRequest,
   type ErrorCode,
@@ -93,6 +95,10 @@ export function createBooking(
     idempotencyKey,
     body,
   });
+}
+
+export function listBookings(userId: string): Promise<BookingListResponse> {
+  return request('/bookings', bookingListResponseSchema, { userId });
 }
 
 export function getBooking(userId: string, bookingId: string): Promise<BookingResponse> {
